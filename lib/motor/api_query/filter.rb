@@ -2,18 +2,25 @@
 
 module Motor
   module ApiQuery
+    # 过滤模块，处理查询条件的过滤
     module Filter
+      # LIKE 过滤值正则表达式
       LIKE_FILTER_VALUE_REGEXP = /\A%?(.*?)%?\z/.freeze
+      # 限制 DISTINCT 的列类型
       DISTINCT_RESTRICTED_COLUMN_TYPES = %i[json point].freeze
 
       module_function
 
+      # 应用过滤条件到关联对象
       def call(rel, params)
         return rel if params.blank?
 
+        # 标准化参数
         normalized_params = normalize_params(Array.wrap(params))
 
+        # 应用过滤条件
         rel = apply_filters(rel, normalized_params)
+        # 如果可以应用 DISTINCT，则应用
         rel = rel.distinct if can_apply_distinct?(rel)
 
         rel

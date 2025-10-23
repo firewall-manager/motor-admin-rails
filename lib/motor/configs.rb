@@ -1,14 +1,20 @@
 # frozen_string_literal: true
 
 module Motor
+  # 配置管理模块，处理系统配置的存储和同步
   module Configs
+    # 配置文件路径
     FILE_PATH = 'config/motor.yml'
+    # 同步 API 路径
     SYNC_API_PATH = '/motor_configs_sync'
+    # 同步访问密钥
     SYNC_ACCESS_KEY = ENV.fetch('MOTOR_SYNC_API_KEY', '')
+    # 工作目录文件名
     WORKDIR_FILE_NAME = 'motor-admin.yml'
 
     module_function
 
+    # 清除所有配置数据
     def clear
       Motor::Resource.destroy_all
       Motor::Alert.destroy_all
@@ -19,11 +25,14 @@ module Motor
       Motor::Config.destroy_all
     end
 
+    # 获取配置文件路径
     # @return [String]
     def file_path
       if defined?(MotorAdmin::Application)
+        # 在 MotorAdmin 应用中使用工作目录
         [ENV['WORKDIR'], WORKDIR_FILE_NAME].compact.join('/')
       else
+        # 在 Rails 应用中使用默认路径
         Rails.root.join(FILE_PATH).to_s
       end
     end

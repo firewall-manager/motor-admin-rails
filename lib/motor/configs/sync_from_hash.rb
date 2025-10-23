@@ -2,9 +2,14 @@
 
 module Motor
   module Configs
+    # 从哈希同步配置模块
+    # 负责将配置哈希数据同步到数据库
     module SyncFromHash
       module_function
 
+      # 从哈希同步配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def call(configs_hash)
         return if configs_hash.blank?
 
@@ -21,6 +26,9 @@ module Motor
         end
       end
 
+      # 同步查询配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_queries(configs_hash)
         sync_taggable(
           Motor::Configs::LoadFromCache.load_queries,
@@ -30,6 +38,9 @@ module Motor
         )
       end
 
+      # 同步警报配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_alerts(configs_hash)
         sync_taggable(
           Motor::Configs::LoadFromCache.load_alerts,
@@ -39,6 +50,9 @@ module Motor
         )
       end
 
+      # 同步表单配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_forms(configs_hash)
         sync_taggable(
           Motor::Configs::LoadFromCache.load_forms,
@@ -48,6 +62,9 @@ module Motor
         )
       end
 
+      # 同步仪表板配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_dashboards(configs_hash)
         sync_taggable(
           Motor::Configs::LoadFromCache.load_dashboards,
@@ -57,6 +74,9 @@ module Motor
         )
       end
 
+      # 同步基础配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_configs(configs_hash)
         configs_index = Motor::Configs::LoadFromCache.load_configs.index_by(&:key)
 
@@ -71,6 +91,9 @@ module Motor
         ActiveRecordUtils.reset_id_sequence!(Motor::Config)
       end
 
+      # 同步API配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_api_configs(configs_hash)
         return if configs_hash[:api_configs].blank?
 
@@ -89,12 +112,19 @@ module Motor
         ActiveRecordUtils.reset_id_sequence!(Motor::ApiConfig)
       end
 
+      # 归档API配置
+      # @param configs_index [Hash] 配置索引
+      # @param api_configs [Array] API配置数组
+      # @return [void]
       def archive_api_configs(configs_index, api_configs)
         configs_index.except(*api_configs.pluck('name')).each_value do |config|
           config.update!(deleted_at: Time.current) if config.deleted_at.blank?
         end
       end
 
+      # 同步资源配置
+      # @param configs_hash [Hash] 配置哈希
+      # @return [void]
       def sync_resources(configs_hash)
         resources_index = Motor::Configs::LoadFromCache.load_resources.index_by(&:name)
 
@@ -113,6 +143,12 @@ module Motor
         ActiveRecordUtils.reset_id_sequence!(Motor::Resource)
       end
 
+      # 同步可标记的配置项
+      # @param records [ActiveRecord::Relation] 记录集合
+      # @param config_items [Array] 配置项数组
+      # @param configs_timestamp [Time] 配置时间戳
+      # @param update_proc [Proc] 更新过程
+      # @return [void]
       def sync_taggable(records, config_items, configs_timestamp, update_proc)
         processed_records, create_items = update_taggable_items(records, config_items, update_proc)
 
@@ -123,6 +159,11 @@ module Motor
         ActiveRecordUtils.reset_id_sequence!(records.klass)
       end
 
+      # 更新可标记的配置项
+      # @param records [ActiveRecord::Relation] 记录集合
+      # @param config_items [Array] 配置项数组
+      # @param update_proc [Proc] 更新过程
+      # @return [Array] 处理过的记录和创建项
       def update_taggable_items(records, config_items, update_proc)
         record_ids_hash = records.index_by(&:id)
 
@@ -139,6 +180,11 @@ module Motor
         end
       end
 
+      # 创建可标记的配置项
+      # @param create_items [Array] 创建项数组
+      # @param records_class [Class] 记录类
+      # @param update_proc [Proc] 更新过程
+      # @return [void]
       def create_taggable_items(create_items, records_class, update_proc)
         create_items.each do |attrs|
           record = records_class.find_or_initialize_by(id: attrs[:id]).tap { |e| e.deleted_at = nil }
@@ -147,6 +193,10 @@ module Motor
         end
       end
 
+      # 归档可标记的配置项
+      # @param records_to_remove [Array] 要移除的记录数组
+      # @param configs_timestamp [Time] 配置时间戳
+      # @return [void]
       def archive_taggable_items(records_to_remove, configs_timestamp)
         records_to_remove.each do |record|
           next if record.updated_at > configs_timestamp

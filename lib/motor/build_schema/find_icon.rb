@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module Motor
+  # 查找图标模块，根据文本内容匹配相应的图标
   module FindIcon
+    # 图标映射表
     ICONS_MAP = {
       'audit' => 'history',
       'block' => 'ban',
@@ -114,14 +116,21 @@ module Motor
       'status' => 'hash'
     }.freeze
 
+    # 默认图标
     DEFAULT_ICON = BuildSchema::DEFAULT_ICON
 
     module_function
 
+    # 根据文本查找图标
+    # 根据模型名称或文本内容智能匹配相应的图标
+    # @param text [String] 要匹配的文本（通常是模型名称）
+    # @return [String] 匹配到的图标名称
     def call(text)
       text = text.underscore
+      # 首先尝试直接匹配（完整文本匹配）
       icon = ICONS_MAP[text] || ICONS_MAP[text.singularize]
 
+      # 如果直接匹配失败，尝试按单词匹配（分解文本后逐个匹配）
       icon ||=
         text.split(%r{[\s_/]}).reverse.reduce(nil) do |_acc, word|
           found_icon = ICONS_MAP[word] || ICONS_MAP[word.singularize]
@@ -129,6 +138,7 @@ module Motor
           break found_icon if found_icon
         end
 
+      # 返回找到的图标或默认图标
       icon || DEFAULT_ICON
     end
   end

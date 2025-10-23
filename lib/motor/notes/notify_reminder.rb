@@ -2,11 +2,17 @@
 
 module Motor
   module Notes
+    # 通知提醒模块
+    # 负责处理提醒通知的发送
     module NotifyReminder
+      # 通知描述长度限制
       NOTIFICATION_DESCRIPTION_LIMIT = 100
 
       module_function
 
+      # 处理提醒通知
+      # @param reminder [Reminder] 提醒对象
+      # @return [void]
       def call(reminder)
         notification = find_or_build_notification(reminder)
 
@@ -19,6 +25,9 @@ module Motor
                                                  ['notify', notification.as_json(include: %i[record])])
       end
 
+      # 查找或构建通知对象
+      # @param reminder [Reminder] 提醒对象
+      # @return [Notification] 通知对象
       def find_or_build_notification(reminder)
         notification = reminder.notifications.take
 
@@ -34,6 +43,9 @@ module Motor
         )
       end
 
+      # 构建通知标题
+      # @param note [Note] 笔记对象
+      # @return [String] 通知标题
       def build_notification_title(note)
         configs = Motor::BuildSchema.for_model(note.record.class)
 

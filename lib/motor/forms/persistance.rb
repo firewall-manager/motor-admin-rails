@@ -2,11 +2,18 @@
 
 module Motor
   module Forms
+    # 表单持久化模块
+    # 负责处理表单的创建、更新和属性分配
     module Persistance
+      # 名称已存在异常
       NameAlreadyExists = Class.new(StandardError)
 
       module_function
 
+      # 从参数构建表单对象
+      # @param params [Hash] 参数哈希
+      # @param current_user [User, nil] 当前用户
+      # @return [Form] 表单对象
       def build_from_params(params, current_user = nil)
         form = assign_attributes(Form.new, params)
 
@@ -15,6 +22,11 @@ module Motor
         form
       end
 
+      # 从参数创建表单
+      # @param params [Hash] 参数哈希
+      # @param current_user [User, nil] 当前用户
+      # @raise [NameAlreadyExists] 当名称已存在时
+      # @return [Form] 创建的表单对象
       def create_from_params!(params, current_user = nil)
         raise NameAlreadyExists if Form.exists?(name: params[:name])
 
@@ -29,6 +41,12 @@ module Motor
         retry
       end
 
+      # 从参数更新表单
+      # @param form [Form] 表单对象
+      # @param params [Hash] 参数哈希
+      # @param force_replace [Boolean] 是否强制替换
+      # @raise [NameAlreadyExists] 当名称已存在时
+      # @return [Form] 更新后的表单对象
       def update_from_params!(form, params, force_replace: false)
         tag_ids = form.tags.ids
 
@@ -50,6 +68,10 @@ module Motor
         retry
       end
 
+      # 为表单分配属性
+      # @param form [Form] 表单对象
+      # @param params [Hash] 参数哈希
+      # @return [Form] 表单对象
       def assign_attributes(form, params)
         form.assign_attributes(params.slice(:name, :description, :api_path, :http_method, :preferences,
                                             :api_config_name))
@@ -60,6 +82,9 @@ module Motor
         Motor::Tags.assign_tags(form, params[:tags])
       end
 
+      # 查找或分配API配置
+      # @param form [Form] 表单对象
+      # @return [void]
       def find_or_assign_api_config(form)
         return if form.api_config.present?
 
@@ -76,11 +101,17 @@ module Motor
         end
       end
 
+      # 归档具有相同名称的表单
+      # @param form [Form] 表单对象
+      # @return [void]
       def archive_with_existing_name(form)
         Motor::Form.where(['name = ? AND id != ?', form.name, form.id])
                    .update_all(deleted_at: Time.current)
       end
 
+      # 检查名称是否已存在
+      # @param form [Form] 表单对象
+      # @return [Boolean] 名称是否已存在
       def name_already_exists?(form)
         if form.new_record?
           Motor::Form.exists?(['name = ? AND deleted_at IS NULL', form.name])

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module Motor
+  # 查询模块，处理 SQL 查询的渲染、执行和持久化
   module Queries
   end
 end

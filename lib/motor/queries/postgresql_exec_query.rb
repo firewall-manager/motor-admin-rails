@@ -2,9 +2,15 @@
 
 module Motor
   module Queries
+    # PostgreSQL执行查询模块
+    # 负责处理PostgreSQL数据库的查询执行
     module PostgresqlExecQuery
       module_function
 
+      # 执行PostgreSQL查询
+      # @param conn [ActiveRecord::ConnectionAdapters::PostgreSQLAdapter] 数据库连接
+      # @param statement [Array] SQL语句和参数
+      # @return [ActiveRecord::Result] 查询结果
       def call(conn, statement)
         if Rails.version.to_f >= 8.0
           result = conn.send(:internal_execute, *statement)
@@ -16,6 +22,10 @@ module Motor
         end
       end
 
+      # 处理查询结果
+      # @param conn [ActiveRecord::ConnectionAdapters::PostgreSQLAdapter] 数据库连接
+      # @param result [PG::Result] PostgreSQL查询结果
+      # @return [ActiveRecord::Result] 处理后的结果
       def process_result(conn, result)
         types = {}
         fields = result.fields

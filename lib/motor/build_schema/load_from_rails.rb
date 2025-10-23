@@ -2,17 +2,26 @@
 
 module Motor
   module BuildSchema
+    # 从 Rails 加载架构模块，从 Rails 应用中加载模型架构
     module LoadFromRails
+      # 互斥锁，确保线程安全
       MUTEX = Mutex.new
+      # 统一类型映射
       UNIFIED_TYPES = ActiveRecordUtils::Types::UNIFIED_TYPES
 
+      # I18n 作用域键
       I18N_SCOPES_KEY = 'activerecord.scopes'
 
+      # ActionText 反射前缀
       ACTION_TEXT_REFLECTION_PREFIX = 'rich_text_'
+      # ActionText 列后缀
       ACTION_TEXT_COLUMN_SUFFIX = '_body'
+      # ActionText 作用域前缀
       ACTION_TEXT_SCOPE_PREFIX = 'with_rich_text_'
+      # ActiveStorage 作用域前缀
       ACTIVE_STORAGE_SCOPE_PREFIX = 'with_attached_'
 
+      # 默认货币格式哈希
       DEFAULT_CURRENCY_FORMAT_HASH = {
         currency: 'USD',
         currency_base: 'units'
@@ -20,14 +29,20 @@ module Motor
 
       module_function
 
+      # 从 Rails 加载架构
+      # 从 Rails 应用中自动发现并构建所有模型的架构配置
+      # @return [Array<HashWithIndifferentAccess>] 模型架构配置数组
       def call
         models.map do |model|
           model = Object.const_get(model.name)
 
+          # 跳过不存在的表
           next unless model.table_exists?
 
+          # 构建模型架构
           schema = build_model_schema(model)
 
+          # 如果是 Devise 模型，调整架构（处理用户认证相关字段）
           if model.respond_to?(:devise_modules)
             Motor::BuildSchema::AdjustDeviseModelSchema.call(schema, model.devise_modules)
           end
@@ -40,15 +55,23 @@ module Motor
         end.compact.uniq
       end
 
+      # 获取模型列表
+      # 发现并过滤 Rails 应用中的所有可用模型
+      # @return [Array<Class>] 可用的模型类数组
       def models
+        # 预加载模型（确保所有模型类都已加载）
         eager_load_models!
 
+        # 获取所有 ActiveRecord 模型
         models = ActiveRecord::Base.descendants.reject { |k| k.abstract_class || k.anonymous? }
 
+        # 排除 Motor 内部模型（避免循环引用）
         models -= Motor::ApplicationRecord.descendants
         models -= [Motor::Audit]
+        # 排除 Rails 内部模型（系统表）
         models -= [ActiveRecord::SchemaMigration] if defined?(ActiveRecord::SchemaMigration)
         models -= [ActiveRecord::InternalMetadata] if defined?(ActiveRecord::InternalMetadata)
+        # 排除 ActiveStorage 和 ActionText 模型（使用专用架构）
         models -= [ActiveStorage::Blob] if defined?(ActiveStorage::Blob)
         models -= [ActionText::RichText] if defined?(ActionText::RichText)
         models -= [ActiveStorage::VariantRecord] if defined?(ActiveStorage::VariantRecord)
@@ -56,13 +79,18 @@ module Motor
         models
       end
 
+      # 构建模型架构
+      # @param model [Class] ActiveRecord 模型类
+      # @return [HashWithIndifferentAccess] 模型架构哈希
       # rubocop:disable Metrics/MethodLength
       def build_model_schema(model)
         model_name = model.name
 
+        # 如果是 ActiveStorage::Attachment，使用专用架构
         return Motor::BuildSchema::ActiveStorageAttachmentSchema.call if model_name == 'ActiveStorage::Attachment'
 
         {
+          # 基本信息
           name: model_name.underscore,
           slug: Utils.slugify(model),
           table_name: model.table_name,
@@ -70,6 +98,7 @@ module Motor
           primary_key: model.primary_key,
           display_name: model.model_name.human(count: :many, default: model_name.titleize.pluralize),
           display_column: FindDisplayColumn.call(model),
+          # 架构组件
           columns: fetch_columns(model),
           associations: fetch_associations(model),
           icon: Motor::FindIcon.call(model_name),
@@ -77,6 +106,7 @@ module Motor
           actions: BuildSchema::Defaults.actions,
           tabs: BuildSchema::Defaults.tabs,
           searchable_columns: FindSearchableColumns.call(model),
+          # 配置
           custom_sql: nil,
           visible: true,
           display_primary_key: true,
@@ -87,10 +117,14 @@ module Motor
       end
       # rubocop:enable Metrics/MethodLength
 
+      # 获取模型作用域
+      # @param model [Class] ActiveRecord 模型类
+      # @return [Array<Hash>] 作用域配置数组
       def fetch_scopes(model)
         model.defined_scopes.map do |scope_name|
           scope_name = scope_name.to_s
 
+          # 跳过 ActiveStorage 和 ActionText 作用域
           next if scope_name.starts_with?(ACTIVE_STORAGE_SCOPE_PREFIX)
           next if scope_name.starts_with?(ACTION_TEXT_SCOPE_PREFIX)
 
@@ -106,26 +140,43 @@ module Motor
         end.compact
       end
 
+      # 获取模型列配置
+      # @param model [Class] ActiveRecord 模型类
+      # @return [Array<Hash>] 列配置数组
       def fetch_columns(model)
+        # 获取默认属性
         default_attrs = model.new.attributes
 
+        # 获取引用列
         reference_columns = fetch_reference_columns(model)
 
+        # 获取表列（排除引用列）
         table_columns =
           model.columns.map do |column|
+            # 跳过已处理的引用列
             next if reference_columns.find { |c| c[:name] == column.name }
 
+            # 构建表列配置
             build_table_column(column, model, default_attrs)
           end.compact
 
+        # 返回引用列和表列
         reference_columns + table_columns
       end
 
+      # 构建表列配置
+      # @param column [ActiveRecord::ConnectionAdapters::Column] 数据库列
+      # @param model [Class] ActiveRecord 模型类
+      # @param default_attrs [Hash] 默认属性
+      # @return [Hash] 列配置哈希
       def build_table_column(column, model, default_attrs)
+        # 确定访问类型
         access_type =
           if model.primary_key == column.name
+            # 主键为只读
             ColumnAccessTypes::READ_ONLY
           else
+            # 其他列根据名称确定访问类型
             COLUMN_NAME_ACCESS_TYPES.fetch(column.name, ColumnAccessTypes::READ_WRITE)
           end
 
@@ -339,14 +390,18 @@ module Motor
         false
       end
 
+      # 预加载模型
+      # 确保所有模型类都已加载，并初始化关联关系
       def eager_load_models!
         MUTEX.synchronize do
+          # 根据 Rails 版本选择加载方式
           if Rails::VERSION::MAJOR > 5 && defined?(Zeitwerk::Loader)
             Zeitwerk::Loader.eager_load_all
           else
             Rails.application.eager_load!
           end
 
+          # 初始化所有模型的关联关系
           ActiveRecord::Base.descendants.each do |model|
             model.reflections.each do |_, ref|
               ref.klass

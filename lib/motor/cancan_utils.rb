@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module Motor
+  # CanCan 工具模块，提供权限管理相关的工具方法
   module CancanUtils
   end
 end

@@ -2,9 +2,15 @@
 
 module Motor
   module Notes
+    # 笔记标签模块
+    # 负责处理笔记标签的分配和管理
     module Tags
       module_function
 
+      # 为笔记分配标签
+      # @param note [Note] 笔记对象
+      # @param tags [Array] 标签名称数组
+      # @return [Note] 笔记对象
       def assign_tags(note, tags)
         return note if tags.blank?
 
@@ -21,6 +27,10 @@ module Motor
         note
       end
 
+      # 移除缺失的标签
+      # @param note [Note] 笔记对象
+      # @param tags [Array] 标签名称数组
+      # @return [Note] 笔记对象
       def remove_missing_tags(note, tags)
         downcase_tags = tags.map(&:downcase)
         tags_to_remove = note.tags.reject { |tt| tt.name.downcase.in?(downcase_tags) }

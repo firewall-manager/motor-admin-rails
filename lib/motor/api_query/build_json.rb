@@ -2,26 +2,36 @@
 
 module Motor
   module ApiQuery
+    # 构建 JSON 模块，处理查询结果的 JSON 序列化
     module BuildJson
       module_function
 
+      # 构建 JSON 响应
       # @param rel [ActiveRecord::Base, ActiveRecord::Relation]
       # @param params [Hash]
       # @param current_ability [CanCan::Ability]
       # @return [Hash]
       def call(rel, params, current_ability = Motor::CancanUtils::CanManageAll.new)
+        # 如果限制为 0，返回空结果
         rel = rel.none if limit_zero_params?(params)
+        # 预加载关联（如果适用）
         rel = rel.preload_associations_lazily if rel.is_a?(ActiveRecord::Relation)
 
+        # 获取模型类
         model = rel.is_a?(ActiveRecord::Relation) ? rel.klass : rel.class
 
+        # 构建包含哈希
         include_hash = build_include_hash(params['include'])
+        # 构建模型索引
         models_index = build_models_index(model, include_hash)
 
+        # 标准化包含参数
         json_params = normalize_include_params(include_hash)
 
+        # 分配字段参数
         assign_fields_params!(json_params, model, params, current_ability, models_index)
 
+        # 转换为 JSON
         rel.as_json(json_params.with_indifferent_access)
       end
 

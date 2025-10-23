@@ -2,13 +2,21 @@
 
 module Motor
   module Notes
+    # 通知提及模块
+    # 负责处理笔记中的用户提及通知
     module NotifyMentions
+      # 邮箱正则表达式
       EMAIL_REGEXP =
         /[a-z0-9][.']?(?:(?:[a-z0-9_-]++[.'])*[a-z0-9_-]++)*@(?:[a-z0-9]++[.-])*[a-z0-9]++\.[a-z]{2,}/i.freeze
+      # 通知描述长度限制
       NOTIFICATION_DESCRIPTION_LIMIT = 100
 
       module_function
 
+      # 处理笔记中的提及通知
+      # @param note [Note] 笔记对象
+      # @param current_user [User, nil] 当前用户
+      # @return [void]
       def call(note, current_user)
         users_class = fetch_users_class(current_user)
 
@@ -29,6 +37,11 @@ module Motor
         end
       end
 
+      # 查找或构建通知对象
+      # @param note [Note] 笔记对象
+      # @param user [User] 用户对象
+      # @param current_user [User, nil] 当前用户
+      # @return [Notification] 通知对象
       def find_or_build_notification(note, user, current_user)
         notification = note.notifications.find { |e| e.recipient_id == user.id && e.recipient_type == user.class.name }
 
@@ -42,6 +55,9 @@ module Motor
         )
       end
 
+      # 构建提及通知标题
+      # @param note [Note] 笔记对象
+      # @return [String] 通知标题
       def build_mention_title(note)
         configs = Motor::BuildSchema.for_model(note.record.class)
 
@@ -52,12 +68,19 @@ module Motor
                           display_value].join(' '))
       end
 
+      # 构建提及通知描述
+      # @param note [Note] 笔记对象
+      # @param current_user [User, nil] 当前用户
+      # @return [String] 通知描述
       def build_mention_description(note, current_user)
         I18n.t('motor.user_mentioned_you_with_note',
                user: current_user&.email || 'Anonymous',
                note: note.body.truncate(NOTIFICATION_DESCRIPTION_LIMIT))
       end
 
+      # 获取用户类
+      # @param current_user [User, nil] 当前用户
+      # @return [Class, nil] 用户类
       def fetch_users_class(current_user)
         return current_user.class if current_user
         return Motor::AdminUser if defined?(Motor::AdminUser)

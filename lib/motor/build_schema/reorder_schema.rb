@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module Motor
+  # 重新排序架构模块，根据配置对架构元素进行排序
   module ReorderSchema
+    # 列默认排序权重
     COLUMNS_DEFAULT_ORDER_WEIGHTS = {
       id: 0,
       updated_at: 2,
@@ -12,21 +14,32 @@ module Motor
       archived_at: 4
     }.with_indifferent_access
 
+    # 列默认排序权重
     COLUMNS_DEFAULT_ORDER_WEIGHT = 1
 
     module_function
 
-    # @param cache_keys [Hash]
-    # @param schema [Array<HashWithIndifferentAccess>]
-    # @return [Array<HashWithIndifferentAccess>]
+    # 重新排序架构
+    # 根据用户配置对架构元素进行排序
+    # @param schema [Array<HashWithIndifferentAccess>] 架构配置数组
+    # @param cache_keys [Hash] 缓存键哈希
+    # @return [Array<HashWithIndifferentAccess>] 排序后的架构配置数组
     def call(schema, cache_keys = {})
+      # 加载配置
       configs = load_configs(cache_keys)
 
+      # 按名称排序架构（整体排序）
       schema = sort_by_name(schema, configs['resources.order'])
 
+      # 重新排序每个模型的内部元素
       schema.map { |model| reorder_model(model, configs) }
     end
 
+    # 重新排序模型
+    # 对单个模型的各个组件进行排序
+    # @param model [HashWithIndifferentAccess] 模型架构
+    # @param configs [Hash] 配置哈希
+    # @return [HashWithIndifferentAccess] 排序后的模型架构
     def reorder_model(model, configs)
       order_configs = build_order_configs(model[:name], configs)
 
@@ -39,6 +52,11 @@ module Motor
       )
     end
 
+    # 构建排序配置
+    # 为特定模型构建各组件的排序配置
+    # @param model_name [String] 模型名称
+    # @param configs [Hash] 配置哈希
+    # @return [Hash] 排序配置哈希
     def build_order_configs(model_name, configs)
       {
         columns: configs["resources.#{model_name}.columns.order"],
@@ -49,10 +67,12 @@ module Motor
       }
     end
 
-    # @param list [Array<HashWithIndifferentAccess>]
-    # @param sort_alphabetically [Boolean]
-    # @param order [Array<String>]
-    # @return [Array<HashWithIndifferentAccess>]
+    # 按名称排序
+    # 根据配置的排序规则对列表进行排序
+    # @param list [Array<HashWithIndifferentAccess>] 要排序的列表
+    # @param order [Array<String>] 排序顺序配置
+    # @param sort_alphabetically [Boolean] 是否按字母顺序排序
+    # @return [Array<HashWithIndifferentAccess>] 排序后的列表
     def sort_by_name(list, order, sort_alphabetically: true)
       return list if order.blank? && !sort_alphabetically
 
@@ -65,8 +85,10 @@ module Motor
       end
     end
 
-    # @param columns [Array<HashWithIndifferentAccess>]
-    # @return [Array<HashWithIndifferentAccess>]
+    # 排序列
+    # 根据预定义的权重对列进行排序
+    # @param columns [Array<HashWithIndifferentAccess>] 列配置数组
+    # @return [Array<HashWithIndifferentAccess>] 排序后的列配置数组
     def sort_columns(columns)
       columns.each_with_object([]) do |column, acc|
         weight = COLUMNS_DEFAULT_ORDER_WEIGHTS.fetch(column[:name], COLUMNS_DEFAULT_ORDER_WEIGHT)
@@ -75,8 +97,10 @@ module Motor
       end.flatten.compact
     end
 
-    # @param cache_keys [Hash]
-    # @return [Hash<String, HashWithIndifferentAccess>]
+    # 加载配置
+    # 从缓存中加载排序配置
+    # @param cache_keys [Hash] 缓存键哈希
+    # @return [Hash<String, HashWithIndifferentAccess>] 配置哈希
     def load_configs(cache_keys = {})
       configs = Motor::Configs::LoadFromCache.load_configs(cache_key: cache_keys[:configs])
 
